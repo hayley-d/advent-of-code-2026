@@ -5,13 +5,13 @@
 
 int main() {
   size_t content_length = 0;
-  char *content = load_env("./.env", &content_length);
-  if (!content) {
-    perror("Error loading file content");
+  char *container_ids = load_env("./.env", &content_length);
+  if (!container_ids) {
+    perror("Error loading container IDs");
   } else {
-    printf("Loaded file content\n");
+    printf("Loaded container IDs\n");
   }
 
-  free(content);
+  free(container_ids);
   return 0;
 }
