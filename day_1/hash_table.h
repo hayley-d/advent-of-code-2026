@@ -21,6 +21,7 @@ size_t hash_table_length(hash_table *table);
 typedef struct {
     const char *key;
     void *value;
+    uint64_t hash;
     hash_table *_hash_table;
     size_t _index;
 } hash_table_iterator;
