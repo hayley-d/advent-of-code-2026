@@ -1,5 +1,5 @@
 CC := gcc
-CFLAGS := -Wall -Wextra -g -fsanitize=address
+CFLAGS := -Wall -Wextra -g -fsanitize=address -std=c11
 LDFLAGS := -fsanitize=address
 
 BUILD_DIR := build
