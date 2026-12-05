@@ -1,4 +1,5 @@
 #include "hash_table.h"
+#include "bump.h"
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,6 +20,7 @@ typedef struct {
 
 struct hash_table {
   hash_table_entry *entries;
+  arena *allocator;
   size_t capacity;
   size_t length;
 };
@@ -69,9 +71,16 @@ hash_table *hash_table_create(size_t *initial_capacity) {
     return NULL;
   }
 
-  // Allocate the space for the entries
   table->entries = calloc(table->capacity, sizeof(hash_table_entry));
   if (table->entries == NULL) {
+    free(table);
+    return NULL;
+  }
+
+  table->allocator = create_alloc();
+
+  if (table->allocator == NULL) {
+    free(table->entries);
     free(table);
     return NULL;
   }
@@ -80,17 +89,7 @@ hash_table *hash_table_create(size_t *initial_capacity) {
 }
 
 void hash_table_destroy(hash_table *table) {
-  uint64_t count = 0;
-  for (size_t index = 0; index < table->capacity; index++) {
-    if (table->entries[index].key != NULL) {
-      free((void *)table->entries[index].key);
-      count++;
-    }
-    if (count == table->length) {
-      break;
-    }
-  }
-
+  destroy_alloc(table->allocator);
   free(table->entries);
   free(table);
 }
@@ -107,7 +106,8 @@ static uint64_t hash_key(const char *key) {
 void *hash_table_get(hash_table *table, const char *key) {
   uint64_t hashed_key = hash_key(key);
   // AND hash with capacity - 1 to ensure its within the entries array
-  size_t index = (size_t)(hashed_key & (uint64_t)(table->capacity - 1));
+  size_t mask = table->capacity - 1;
+  size_t index = (size_t)(hashed_key & (uint64_t)mask);
 
   while (table->entries[index].key != NULL) {
     if (hashed_key == table->entries[index].hash &&
@@ -115,45 +115,40 @@ void *hash_table_get(hash_table *table, const char *key) {
       return table->entries[index].value;
     }
 
-    index++;
-    if (index >= table->capacity) {
-      index = 0;
-    }
+    index = (index + 1) & mask;
   }
 
   return NULL;
 }
 
 static const char *hash_table_set_entry(hash_table_entry *entries,
-                                        size_t capacity, const char *key,
-                                        void *value, uint64_t hash,
-                                        size_t *plength) {
-  size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
+                                        arena *allocator, size_t capacity,
+                                        const char *key, void *value,
+                                        uint64_t hash, size_t *plength) {
+  size_t mask = capacity - 1;
+  size_t index = (size_t)(hash & (uint64_t)mask);
 
   while (entries[index].key != NULL) {
-    index++;
-    if (index >= capacity) {
-      index = 0;
-    }
+    index = (index + 1) & mask;
   }
 
   if (plength != NULL) {
-    // create a copy of the key on the heap
-    key = strdup(key);
-    if (key == NULL) {
+    size_t key_length = strlen(key) + 1;
+    char *ptr = bump_alloc(allocator, key_length);
+    if (ptr == NULL) {
       return NULL;
     }
+    memcpy(ptr, key, key_length);
     (*plength)++;
+    entries[index].key = (char *)ptr;
+    entries[index].value = value;
+    entries[index].hash = hash;
+    return ptr;
   }
-
-  entries[index].key = (char *)key;
-  entries[index].value = value;
-  entries[index].hash = hash;
-  return key;
+  return NULL;
 }
 
 static bool hash_table_expand(hash_table *table) {
-  // allocate a new entries array
   size_t new_capacity = table->capacity * 2;
 
   if (new_capacity < table->capacity) {
@@ -169,13 +164,10 @@ static bool hash_table_expand(hash_table *table) {
 
   for (size_t index = 0; index < table->capacity; index++) {
     if (table->entries[index].key != NULL) {
-      size_t new_index =
-          (size_t)(table->entries[index].hash & (uint64_t)(new_capacity - 1));
+      size_t mask = new_capacity - 1;
+      size_t new_index = (size_t)(table->entries[index].hash & (uint64_t)mask);
       while (new_entries[new_index].key != NULL) {
-        new_index++;
-        if (new_index >= new_capacity) {
-          new_index = 0;
-        }
+        new_index = (new_index + 1) & mask;
       }
       new_entries[new_index].key = table->entries[index].key;
       new_entries[new_index].value = table->entries[index].value;
@@ -196,7 +188,8 @@ const char *hash_table_set(hash_table *table, const char *key, void *value) {
   }
 
   uint64_t computed_hash = hash_key(key);
-  size_t index = (size_t)(computed_hash & (uint64_t)(table->capacity - 1));
+  size_t mask = table->capacity - 1;
+  size_t index = (size_t)(computed_hash & (uint64_t)mask);
 
   while (table->entries[index].key != NULL) {
     if (computed_hash == table->entries[index].hash &&
@@ -205,24 +198,61 @@ const char *hash_table_set(hash_table *table, const char *key, void *value) {
       return table->entries[index].key;
     }
 
-    index++;
-    if (index >= table->capacity) {
-      index = 0;
-    }
+    index = (index + 1) & mask;
   }
 
-  // if the length will exceed half of the current capacity expand it
   if (table->length >= table->capacity / 2) {
     if (!hash_table_expand(table)) {
       return NULL;
     }
   }
 
-  return hash_table_set_entry(table->entries, table->capacity, key, value,
-                              computed_hash, &table->length);
+  return hash_table_set_entry(table->entries, table->allocator, table->capacity,
+                              key, value, computed_hash, &table->length);
 }
 
-bool hash_table_remove(hash_table *table, const char *key);
+bool hash_table_remove(hash_table *table, const char *key) {
+  if (table == NULL || key == NULL || table->length == 0) {
+    return false;
+  }
+
+  uint64_t hash = hash_key(key);
+  size_t mask = table->capacity - 1;
+  size_t index = (size_t)(hash & (uint64_t)mask);
+
+  while (table->entries[index].key != NULL) {
+    if (table->entries[index].hash == hash &&
+        strcmp(table->entries[index].key, key) == 0) {
+      size_t empty_slot = index;
+      size_t scan = (empty_slot + 1) & mask;
+
+      while (table->entries[scan].key != NULL) {
+        size_t initial_index =
+            (size_t)(table->entries[scan].hash & (uint64_t)mask);
+
+        bool should_shift = ((empty_slot - initial_index) & mask) <
+                            ((scan - initial_index) & mask);
+
+        if (should_shift) {
+          table->entries[empty_slot] = table->entries[scan];
+          empty_slot = scan;
+        }
+
+        scan = (scan + 1) & mask;
+      }
+
+      table->entries[empty_slot].key = NULL;
+      table->entries[empty_slot].value = NULL;
+      table->entries[empty_slot].hash = 0;
+      table->length--;
+      return true;
+    }
+
+    index = (index + 1) & mask;
+  }
+
+  return false;
+}
 
 size_t hash_table_length(hash_table *table) { return table->length; }
 
