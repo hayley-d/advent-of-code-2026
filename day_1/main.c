@@ -12,6 +12,14 @@ int main() {
     printf("Loaded container IDs\n");
   }
 
+  const char *start = container_ids;
+  const char *found = NULL;
+
+  while (start != NULL && (found = strchr(start, '\n')) != NULL) {
+    printf("%.*s\n", (int)(found - start), start);
+    start = found + 1;
+  }
+  printf("%s\n", start);
   free(container_ids);
   return 0;
 }

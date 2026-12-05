@@ -56,7 +56,7 @@ const char *load_input(const char *file_path, size_t *out_length) {
   }
 
   // terminate the string
-  buffer[number_of_bytes] = '/0';
+  buffer[number_of_bytes] = '\0';
   if (out_length) {
     *out_length = number_of_bytes;
   }
