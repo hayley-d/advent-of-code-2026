@@ -1,10 +1,22 @@
 #ifndef DAY_1_HASH_TABLE_H_
 #define DAY_1_HASH_TABLE_H_
 
+#include "bump.h"
 #include <stdbool.h>
 #include <stdlib.h>
 
-typedef struct hash_table hash_table;
+typedef struct {
+    const char *key;
+    void *value;
+    uint64_t hash;
+} hash_table_entry;
+
+typedef struct {
+    hash_table_entry *entries;
+    arena *allocator;
+    size_t capacity;
+    size_t length;
+} hash_table;
 
 hash_table *hash_table_create(size_t *initial_capacity);
 

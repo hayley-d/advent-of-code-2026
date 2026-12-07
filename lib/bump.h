@@ -3,7 +3,7 @@
 
 #include <stdlib.h>
 
-#define POOL_SIZE 1024
+#define POOL_SIZE 1024 * 64
 #define ALLOC_UNIT 8
 
 typedef struct {

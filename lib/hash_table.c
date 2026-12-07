@@ -12,19 +12,6 @@
 #define MIN_CAPACITY 8
 #define MAX_POW2_SIZE_T ((SIZE_MAX >> 1) + 1)
 
-typedef struct {
-  const char *key;
-  void *value;
-  uint64_t hash;
-} hash_table_entry;
-
-struct hash_table {
-  hash_table_entry *entries;
-  arena *allocator;
-  size_t capacity;
-  size_t length;
-};
-
 static bool round_up_pow2(size_t requested, size_t *out_capacity) {
   size_t clamped_capacity = requested < MIN_CAPACITY ? MIN_CAPACITY : requested;
 

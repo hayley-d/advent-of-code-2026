@@ -21,6 +21,7 @@ arena *create_alloc(void) {
 void *bump_alloc(arena *allocator, size_t size) {
   if (allocator == NULL || size > SIZE_MAX - (ALLOC_UNIT - 1) ||
       allocator->offset > SIZE_MAX - (ALLOC_UNIT - 1)) {
+    perror("Allocator is full");
     return NULL;
   }
 
