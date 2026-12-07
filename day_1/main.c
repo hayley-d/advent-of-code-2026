@@ -103,7 +103,7 @@ int main() {
 
     int j = array_index - 1;
 
-    while (j >= 0 && array[j].count < count) {
+    while (j >= 0 && array[j].count > count) {
       array[j + 1].key = array[j].key;
       array[j + 1].count = array[j].count;
 
