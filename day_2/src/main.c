@@ -34,9 +34,25 @@ int get_distance(int start, int destination) {
   return remainder == 0 ? 6 : remainder;
 }
 
+void get_largest_distance(char *current, char *remaining) {
+  size_t length = strlen(remaining);
+  size_t max_index = 0;
+  for (int index = 0; index < length; index++) {
+    if (get_distance(get_char_value(*current),
+                     get_char_value(remaining[max_index])) <
+        get_distance(get_char_value(*current),
+                     get_char_value(remaining[index]))) {
+      max_index = index;
+    }
+  }
+  char temp = remaining[0];
+  remaining[0] = remaining[max_index];
+  remaining[max_index] = temp;
+}
+
 int main() {
   size_t content_length = 0;
-  const char *file_content = read_file("./assets/input.txt", &content_length);
+  char *file_content = read_file("./assets/input.txt", &content_length);
   if (file_content == NULL) {
     perror("Failed to read file (main:9)");
   } else {
@@ -48,15 +64,19 @@ int main() {
     return 0;
   }
 
+  for (int index = 0; index < content_length - 2; index++) {
+    get_largest_distance(&file_content[index], &file_content[index + 1]);
+  }
+
+  printf("%s", file_content);
+
   size_t index = 0;
   size_t total = 0;
   while (index < content_length - 2) {
     if (file_content[index] != '\0') {
-      printf("%c->%c is ", file_content[index], file_content[index + 1]);
       int start = get_char_value(file_content[index]);
       int destination = get_char_value(file_content[index + 1]);
       int distance = get_distance(start, destination);
-      printf("%i\n", distance);
 
       total += distance;
     }
