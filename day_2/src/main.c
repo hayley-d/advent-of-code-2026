@@ -36,21 +36,30 @@ int get_distance(int start, int destination) {
 
 int main() {
   size_t content_length = 0;
-  const char *file_content = read_file("./assets/input1.txt", &content_length);
+  const char *file_content = read_file("./assets/input.txt", &content_length);
   if (file_content == NULL) {
     perror("Failed to read file (main:9)");
   } else {
     printf("Successfully read %zu bytes\n", content_length);
   }
 
+  if (content_length <= 0) {
+    perror("Content length is 0");
+    return 0;
+  }
+
   size_t index = 0;
   size_t total = 0;
-  while (index < content_length - 1) {
-    int start = get_char_value(file_content[index]);
-    int destination = get_char_value(file_content[index + 1]);
-    int distance = get_distance(start, destination);
+  while (index < content_length - 2) {
+    if (file_content[index] != '\0') {
+      printf("%c->%c is ", file_content[index], file_content[index + 1]);
+      int start = get_char_value(file_content[index]);
+      int destination = get_char_value(file_content[index + 1]);
+      int distance = get_distance(start, destination);
+      printf("%i\n", distance);
 
-    total += distance;
+      total += distance;
+    }
 
     index++;
   }

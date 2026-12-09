@@ -39,7 +39,7 @@ const char *read_file(const char *file_name, size_t *out_length) {
   char *start = &buffer[1];
   size_t number_of_bytes = fread(start, 1, unsigned_size, file);
   if (out_length != NULL) {
-    *out_length = number_of_bytes;
+    *out_length = number_of_bytes + 1;
   }
 
   if (ferror(file)) {
